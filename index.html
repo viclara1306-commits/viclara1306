@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motoservicio</title>
+
+<style>
+:root{
+    --amarillo:#f2b84b;
+    --oscuro:#333;
+    --fondo:#f5f5f5;
+}
+
+body{
+    margin:0;
+    font-family:'Segoe UI', sans-serif;
+    background:var(--fondo);
+}
+
+.pantalla{
+    display:none;
+    height:100vh;
+    justify-content:center;
+    align-items:center;
+}
+
+.activa{ display:flex; }
+
+.card{
+    background:#fff;
+    padding:30px;
+    border-radius:20px;
+    width:320px;
+    text-align:center;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
+}
+
+input{
+    width:100%;
+    padding:10px;
+    margin:6px 0;
+}
+
+button{
+    width:100%;
+    padding:14px;
+    margin:8px 0;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.amarillo{ background:var(--amarillo); }
+.gris{ background:var(--oscuro); color:#fff; }
+.link{ background:none; color:blue; }
+
+#app{
+    display:none;
+    height:100vh;
+    flex-direction:column;
+}
+
+header{
+    background:var(--amarillo);
+    padding:15px;
+    text-align:center;
+    font-weight:bold;
+}
+
+#mapa{
+    flex:1;
+    background:#ddd;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+</style>
+</head>
+
+<body>
+
+<!-- INICIO -->
+<div id="inicio" class="pantalla activa">
+  <div class="card">
+    <h2>MotoRed</h2>
+    <button class="amarillo" onclick="mostrar('login')">Iniciar sesión</button>
+    <button onclick="mostrar('registro')">Crear cuenta</button>
+    <button class="gris" onclick="googleLogin()">Google</button>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="pantalla">
+  <div class="card">
+    <h2>Login</h2>
+    <input type="email" id="loginEmail" placeholder="Correo">
+    <input type="password" id="loginPass" placeholder="Contraseña">
+    <button class="amarillo" onclick="login()">Entrar</button>
+    <button class="link" onclick="mostrar('inicio')">Volver</button>
+  </div>
+</div>
+
+<!-- REGISTRO -->
+<div id="registro" class="pantalla">
+  <div class="card">
+    <h2>Registro</h2>
+    <input type="email" id="regEmail" placeholder="Correo">
+    <input type="password" id="regPass" placeholder="Contraseña">
+    <button class="amarillo" onclick="register()">Crear cuenta</button>
+    <button class="link" onclick="mostrar('inicio')">Volver</button>
+  </div>
+</div>
+
+<!-- ROL -->
+<div id="rol" class="pantalla">
+  <div class="card">
+    <h2>¿Cómo quieres usar MotoRed?</h2>
+    <button onclick="entrarApp('pasajero')">Soy Pasajero</button>
+    <button onclick="entrarApp('conductor')">Soy Conductor</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header id="tipoUsuario">Modo</header>
+  <div id="mapa">Mapa tipo Uber aquí</div>
+  <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { 
+  getAuth, 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, 
+  GoogleAuthProvider, 
+  signInWithPopup,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+
+import { 
+  getFirestore, 
+  doc, 
+  setDoc 
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+// 🔥 CONFIG FIREBASE (REEMPLAZA ESTO)
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROJECT_ID",
+  appId: "TU_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// CAMBIAR PANTALLA
+window.mostrar = (id)=>{
+  document.querySelectorAll('.pantalla').forEach(p=>p.classList.remove('activa'));
+  document.getElementById(id).classList.add('activa');
+};
+
+// LOGIN EMAIL
+window.login = async ()=>{
+  try{
+    const email = document.getElementById("loginEmail").value;
+    const pass = document.getElementById("loginPass").value;
+    await signInWithEmailAndPassword(auth, email, pass);
+    mostrar('rol');
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+// REGISTRO + FIRESTORE
+window.register = async ()=>{
+  try{
+    const email = document.getElementById("regEmail").value;
+    const pass = document.getElementById("regPass").value;
+
+    const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+    const user = userCredential.user;
+
+    await setDoc(doc(db, "usuarios", user.uid), {
+      email: user.email,
+      tipo: "sin definir",
+      fecha: new Date()
+    });
+
+    alert("Usuario creado correctamente");
+    mostrar('rol');
+
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+// 🔥 GOOGLE LOGIN CORREGIDO
+window.googleLogin = async ()=>{
+  try{
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    await setDoc(doc(db, "usuarios", user.uid), {
+      email: user.email,
+      nombre: user.displayName,
+      foto: user.photoURL,
+      tipo: "google",
+      fecha: new Date()
+    });
+
+    mostrar('rol');
+
+  }catch(e){
+    alert("Error Google: " + e.message);
+  }
+};
+
+// APP
+window.entrarApp = (tipo)=>{
+  document.getElementById("inicio").style.display="none";
+  document.getElementById("login").style.display="none";
+  document.getElementById("registro").style.display="none";
+  document.getElementById("rol").style.display="none";
+  document.getElementById("app").style.display="flex";
+
+  document.getElementById("tipoUsuario").innerText =
+    tipo === "pasajero" ? "Modo Pasajero 🚶" : "Modo Conductor 🏍️";
+};
+
+// LOGOUT
+window.logout = async ()=>{
+  await signOut(auth);
+  location.reload();
+};
+
+// SESIÓN AUTOMÁTICA
+onAuthStateChanged(auth, (user)=>{
+  if(user){
+    mostrar('rol');
+  }
+});
+</script>
+
+</body>
+</html>
